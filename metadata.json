@@ -1,0 +1,6 @@
+{
+  "name": "Password Vault",
+  "description": "Minimalist OLED monochrome password manager with AES-256-GCM encryption, biometric quick unlock, system autofill, end-to-end encrypted cloud sync, encrypted CSV backups, and interactive multimodal AI Smart Import.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

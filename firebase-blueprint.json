@@ -1,0 +1,186 @@
+{
+  "entities": {
+    "VaultMetaProfile": {
+      "title": "Vault Metadata Profile",
+      "description": "Per-user zero-knowledge key derivation salt and encrypted verifier sentinel.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated owner Firebase UID"
+        },
+        "kdfSalt": {
+          "type": "string",
+          "description": "Base64-encoded 256-bit random salt for PBKDF2-HMAC-SHA256"
+        },
+        "kdfIterations": {
+          "type": "integer",
+          "description": "PBKDF2 iteration count"
+        },
+        "verifierCiphertext": {
+          "type": "string",
+          "description": "Base64 AES-256-GCM ciphertext of the known key verification sentinel"
+        },
+        "verifierIv": {
+          "type": "string",
+          "description": "Base64 96-bit AES-GCM initialization vector for verifierCiphertext"
+        },
+        "schemaVersion": {
+          "type": "integer",
+          "description": "Encryption format version"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()"
+        }
+      },
+      "required": [
+        "userId",
+        "kdfSalt",
+        "kdfIterations",
+        "verifierCiphertext",
+        "verifierIv",
+        "schemaVersion",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "EncryptedVaultItem": {
+      "title": "Encrypted Vault Item",
+      "description": "AES-256-GCM encrypted credential blob synced end-to-end across devices.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated owner Firebase UID"
+        },
+        "ciphertext": {
+          "type": "string",
+          "description": "Base64 AES-256-GCM encrypted JSON credential payload"
+        },
+        "iv": {
+          "type": "string",
+          "description": "Base64 96-bit unique random IV"
+        },
+        "matchTokens": {
+          "type": "array",
+          "description": "Keyed HMAC-SHA256 tokens for private local autofill domain/package lookup"
+        },
+        "schemaVersion": {
+          "type": "integer",
+          "description": "Payload schema version"
+        },
+        "deleted": {
+          "type": "boolean",
+          "description": "Soft-delete tombstone for reliable cross-device sync"
+        },
+        "clientUpdatedAtMs": {
+          "type": "integer",
+          "description": "Client epoch millisecond timestamp for sync merge resolution"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()"
+        }
+      },
+      "required": [
+        "userId",
+        "ciphertext",
+        "iv",
+        "matchTokens",
+        "schemaVersion",
+        "deleted",
+        "clientUpdatedAtMs",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SupportRequest": {
+      "title": "Support Request",
+      "description": "User-submitted support inquiry record linked to their private account history.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated owner Firebase UID"
+        },
+        "appName": {
+          "type": "string",
+          "description": "Application name included in structured support message"
+        },
+        "category": {
+          "type": "string",
+          "description": "Support topic category"
+        },
+        "subject": {
+          "type": "string",
+          "description": "Short summary of the user's request"
+        },
+        "message": {
+          "type": "string",
+          "description": "Detailed support message"
+        },
+        "contactName": {
+          "type": "string",
+          "description": "Optional user-supplied contact name"
+        },
+        "contactEmail": {
+          "type": "string",
+          "description": "Optional user-supplied contact email"
+        },
+        "contactOther": {
+          "type": "string",
+          "description": "Optional user-supplied phone number or handle"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["SENT", "LOGGED"],
+          "description": "Delivery state of the inquiry"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()"
+        }
+      },
+      "required": [
+        "userId",
+        "appName",
+        "category",
+        "subject",
+        "message",
+        "contactName",
+        "contactEmail",
+        "contactOther",
+        "status",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/vault_meta/{metaId}": {
+      "schema": { "$ref": "#/entities/VaultMetaProfile" },
+      "description": "Zero-knowledge KDF salt and master-key verification sentinel scoped to the owner."
+    },
+    "/users/{userId}/vault_items/{itemId}": {
+      "schema": { "$ref": "#/entities/EncryptedVaultItem" },
+      "description": "AES-256-GCM encrypted credential entries scoped strictly to the owner."
+    },
+    "/users/{userId}/support_requests/{requestId}": {
+      "schema": { "$ref": "#/entities/SupportRequest" },
+      "description": "User's private history of submitted Password Vault support requests."
+    }
+  }
+}

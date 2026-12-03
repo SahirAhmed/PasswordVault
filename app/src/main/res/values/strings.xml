@@ -1,0 +1,15 @@
+<resources>
+    <string name="app_name">Password Vault</string>
+    <string name="autofill_service_label">Password Vault Autofill</string>
+    <string name="vault_tagline">Zero-knowledge encrypted credentials</string>
+    <string name="sign_in_google_cta">Continue with Google</string>
+    <string name="continue_local_vault_cta">Use Local Vault (No Cloud)</string>
+    <string name="unlock_biometric_cta">Unlock with Biometrics</string>
+    <string name="unlock_passphrase_cta">Unlock Vault</string>
+    <string name="create_vault_cta">Initialize Encrypted Vault</string>
+    <string name="nav_vault">Vault</string>
+    <string name="nav_generator">Generate</string>
+    <string name="nav_health">Health</string>
+    <string name="nav_support">Support</string>
+    <string name="nav_settings">Settings</string>
+</resources>

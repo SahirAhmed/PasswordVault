@@ -1,0 +1,193 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: default deny all paths
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidVaultMetaProfile(data, userId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             data.userId == request.auth.uid &&
+             data.kdfSalt is string &&
+             data.kdfSalt.size() >= 16 &&
+             data.kdfSalt.size() <= 128 &&
+             data.kdfIterations is int &&
+             data.kdfIterations >= 100000 &&
+             data.kdfIterations <= 1000000 &&
+             data.verifierCiphertext is string &&
+             data.verifierCiphertext.size() >= 16 &&
+             data.verifierCiphertext.size() <= 512 &&
+             data.verifierIv is string &&
+             data.verifierIv.size() >= 12 &&
+             data.verifierIv.size() <= 64 &&
+             data.schemaVersion is int &&
+             data.schemaVersion >= 1 &&
+             data.schemaVersion <= 10 &&
+             data.createdAt is timestamp &&
+             data.createdAt <= request.time &&
+             data.updatedAt is timestamp &&
+             data.updatedAt <= request.time;
+    }
+
+    function isValidEncryptedVaultItem(data, userId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             data.userId == request.auth.uid &&
+             data.ciphertext is string &&
+             data.ciphertext.size() >= 16 &&
+             data.ciphertext.size() <= 65536 &&
+             data.iv is string &&
+             data.iv.size() >= 12 &&
+             data.iv.size() <= 64 &&
+             data.matchTokens is list &&
+             data.matchTokens.size() <= 16 &&
+             (data.matchTokens.size() == 0 || (data.matchTokens[0] is string && data.matchTokens[0].size() <= 128)) &&
+             data.schemaVersion is int &&
+             data.schemaVersion >= 1 &&
+             data.schemaVersion <= 10 &&
+             data.deleted is bool &&
+             data.clientUpdatedAtMs is int &&
+             data.clientUpdatedAtMs >= 0 &&
+             data.createdAt is timestamp &&
+             data.createdAt <= request.time &&
+             data.updatedAt is timestamp &&
+             data.updatedAt <= request.time;
+    }
+
+    function isValidSupportRequest(data, userId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             data.userId == request.auth.uid &&
+             data.appName is string &&
+             data.appName.size() >= 1 &&
+             data.appName.size() <= 64 &&
+             data.category is string &&
+             data.category.size() >= 1 &&
+             data.category.size() <= 64 &&
+             data.subject is string &&
+             data.subject.size() >= 2 &&
+             data.subject.size() <= 200 &&
+             data.message is string &&
+             data.message.size() >= 5 &&
+             data.message.size() <= 4000 &&
+             data.contactName is string &&
+             data.contactName.size() <= 120 &&
+             data.contactEmail is string &&
+             data.contactEmail.size() <= 200 &&
+             data.contactOther is string &&
+             data.contactOther.size() <= 120 &&
+             data.status is string &&
+             data.status in ['SENT', 'LOGGED'] &&
+             data.createdAt is timestamp &&
+             data.createdAt <= request.time;
+    }
+
+    match /users/{userId}/vault_meta/{metaId} {
+      allow get: if isOwner(userId) && isValidId(metaId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(metaId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'kdfSalt', 'kdfIterations', 'verifierCiphertext',
+                         'verifierIv', 'schemaVersion', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'kdfSalt', 'kdfIterations', 'verifierCiphertext',
+                         'verifierIv', 'schemaVersion', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidVaultMetaProfile(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(metaId) &&
+                       isValidVaultMetaProfile(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'kdfSalt', 'kdfIterations', 'verifierCiphertext',
+                         'verifierIv', 'schemaVersion', 'updatedAt'
+                       ]);
+
+      allow delete: if isOwner(userId) && isValidId(metaId);
+    }
+
+    match /users/{userId}/vault_items/{itemId} {
+      allow get: if isOwner(userId) && isValidId(itemId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(itemId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'ciphertext', 'iv', 'matchTokens',
+                         'schemaVersion', 'deleted', 'clientUpdatedAtMs',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'ciphertext', 'iv', 'matchTokens',
+                         'schemaVersion', 'deleted', 'clientUpdatedAtMs',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidEncryptedVaultItem(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(itemId) &&
+                       isValidEncryptedVaultItem(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'ciphertext', 'iv', 'matchTokens', 'schemaVersion',
+                           'deleted', 'clientUpdatedAtMs', 'updatedAt'
+                         ]) ||
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'deleted', 'clientUpdatedAtMs', 'updatedAt'
+                         ])
+                       );
+
+      allow delete: if isOwner(userId) && isValidId(itemId);
+    }
+
+    match /users/{userId}/support_requests/{requestId} {
+      allow get: if isOwner(userId) && isValidId(requestId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(requestId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'appName', 'category', 'subject', 'message',
+                         'contactName', 'contactEmail', 'contactOther', 'status', 'createdAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'appName', 'category', 'subject', 'message',
+                         'contactName', 'contactEmail', 'contactOther', 'status', 'createdAt'
+                       ]) &&
+                       isValidSupportRequest(incoming(), userId);
+
+      allow update: if false;
+      allow delete: if isOwner(userId) && isValidId(requestId);
+    }
+  }
+}
